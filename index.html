@@ -32,6 +32,9 @@
   #map{height:40%;min-height:220px;margin:0 14px;border-radius:18px;overflow:hidden;
     border:1px solid var(--line);background:#11131a}
   .leaflet-container{background:#11131a;font-family:inherit}
+  .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+  .leaflet-control-attribution{background:rgba(21,23,28,.7)!important;color:#9AA2AF!important;font-size:9px!important}
+  .leaflet-control-attribution a{color:#9AA2AF!important}
 
   #cards{flex:1;overflow-y:auto;padding:14px 14px 22px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:18px;
@@ -196,9 +199,9 @@ var map=null,marks={},circles={},mapFitted=0;
 function initMap(){
   if(map||typeof L==="undefined")return;
   try{
-    map=L.map('map',{zoomControl:false,attributionControl:false}).setView([28.63,77.21],12);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-      {subdomains:'abcd',maxZoom:19}).addTo(map);
+    map=L.map('map',{zoomControl:false,attributionControl:true}).setView([28.63,77.21],12);map.attributionControl.setPrefix(false);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
   }catch(e){map=null;}
 }
 initMap();

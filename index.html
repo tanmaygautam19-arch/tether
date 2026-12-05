@@ -2,475 +2,529 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Tether</title>
-<meta name="theme-color" content="#15171C">
+<meta name="theme-color" content="#FFF5F8">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-  :root{
-    --bg:#15171C; --card:#1E2128; --card2:#262A33; --line:#30343D;
-    --txt:#EDEFF3; --sub:#9AA2AF; --pink:#FF5C8A; --blue:#5AA0FF;
-    --good:#5BD6A0; --warn:#FFC24B; --bad:#FF6B6B;
-  }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
-    font-family:-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
-  #app{display:flex;flex-direction:column;height:100%}
+:root{
+  --bg:#FFF5F8; --card:#FFFFFF; --soft:#F6F1F4; --line:#EFE6EB;
+  --txt:#1E2230; --sub:#8B8FA0; --pink:#FF4F8B; --pink2:#FF8FB4; --blue:#4A8CFF; --blue2:#8DB8FF;
+  --good:#2FBF7A; --warn:#F5A524; --bad:#F04A4A;
+  --sh:0 10px 30px rgba(40,20,40,.12); --r:22px;
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:15px}
+button{font:inherit;border:none;background:none;color:inherit;cursor:pointer}
+input{font:inherit;color:var(--txt)}
+.hidden{display:none!important}
 
-  header{display:flex;align-items:center;justify-content:space-between;
-    padding:14px 18px 10px}
-  header h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.2px}
-  header h1 span{color:var(--pink)}
-  .gear{width:38px;height:38px;border-radius:12px;background:var(--card);
-    border:none;color:var(--txt);font-size:18px;display:grid;place-items:center}
+/* layout */
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:calc(var(--st) + 10px) 14px 10px;background:var(--bg)}
+.fab{width:44px;height:44px;border-radius:15px;background:var(--card);box-shadow:0 4px 14px rgba(40,20,40,.08);
+  display:grid;place-items:center;flex:none}
+.fab svg{width:21px;height:21px}
+.pill{margin:0 auto;font-weight:750;font-size:17px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.pill .dot{width:9px;height:9px;border-radius:50%;background:var(--pink)}
+.inst{height:40px;padding:0 14px;border-radius:13px;background:var(--pink);color:#fff;font-weight:650}
+.mapwrap{flex:1;position:relative;margin:0 10px;border-radius:24px;overflow:hidden;background:#E9ECEF;min-height:200px;
+  box-shadow:0 4px 18px rgba(40,20,40,.08)}
+#gmap{position:absolute;inset:0;width:100%;height:100%;border:0}
+.mapempty{position:absolute;inset:0;display:grid;place-items:center;color:var(--sub);font-size:14px;text-align:center;padding:20px}
+.mapseg{position:absolute;top:10px;right:10px;display:flex;background:rgba(255,255,255,.95);border-radius:12px;padding:3px;gap:2px;
+  box-shadow:0 2px 10px rgba(0,0,0,.15);z-index:2}
+.mapseg button{height:32px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:700;color:var(--sub)}
+.mapseg button.on{background:var(--pink);color:#fff}
 
-  #map{height:40%;min-height:220px;margin:0 14px;border-radius:18px;overflow:hidden;
-    border:1px solid var(--line);background:#11131a}
-  .leaflet-container{background:#11131a;font-family:inherit}
-  .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
-  .leaflet-control-attribution{background:rgba(21,23,28,.7)!important;color:#9AA2AF!important;font-size:9px!important}
-  .leaflet-control-attribution a{color:#9AA2AF!important}
+/* bottom sheet */
+.sheet{margin:10px 10px calc(var(--sb) + 10px);background:var(--card);border-radius:26px;
+  box-shadow:0 4px 24px rgba(40,20,40,.10);padding:18px 18px 16px;max-height:58vh;overflow-y:auto;flex:none}
+.h{font-size:19px;font-weight:750;letter-spacing:-.2px}
+.p{color:var(--sub);font-size:13.5px;line-height:1.45;margin-top:4px}
+.field{width:100%;height:52px;border-radius:16px;background:var(--soft);border:1.5px solid transparent;
+  padding:0 16px;font-size:16px;outline:none;margin-top:14px}
+.field:focus{border-color:var(--pink2);background:#fff}
+.code-in{text-align:center;letter-spacing:5px;font-weight:700;text-transform:uppercase;font-size:20px}
+.btn{width:100%;height:52px;border-radius:16px;background:var(--pink);color:#fff;font-weight:700;font-size:16px;margin-top:12px}
+.btn.sec{background:var(--soft);color:var(--txt)}
+.btn:disabled{opacity:.45}
+.row2{display:flex;gap:10px}.row2>*{flex:1}
+.link{color:var(--sub);font-size:14px;margin-top:12px;width:100%;height:36px}
+.bigcode{margin-top:14px;background:var(--soft);border-radius:18px;padding:18px;text-align:center;
+  font-size:30px;font-weight:800;letter-spacing:6px}
+.wait{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--sub);font-size:13.5px;margin-top:12px}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--pink);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
 
-  #cards{flex:1;overflow-y:auto;padding:14px 14px 22px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;
-    padding:14px 16px;margin-bottom:12px}
-  .crow{display:flex;align-items:center;gap:11px;margin-bottom:12px}
-  .av{width:34px;height:34px;border-radius:50%;flex:none;border:2px solid #fff}
-  .nm{font-weight:650;font-size:16px}
-  .ago{color:var(--sub);font-size:12px;margin-top:1px}
-  .pin{margin-left:auto;font-size:12px;color:var(--sub);background:var(--card2);
-    padding:4px 9px;border-radius:9px;max-width:50%;overflow:hidden;
-    text-overflow:ellipsis;white-space:nowrap}
+/* partner card */
+.who{display:flex;align-items:center;gap:12px}
+.av2{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:750;font-size:20px;flex:none}
+.av-p{background:linear-gradient(140deg,var(--pink2),var(--pink))}
+.av-m{background:linear-gradient(140deg,var(--blue2),var(--blue))}
+.nm{font-size:18px;font-weight:750}
+.sub{color:var(--sub);font-size:13px;margin-top:2px;display:flex;align-items:center;gap:6px}
+.live{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px rgba(47,191,122,.18)}
+.idle{width:8px;height:8px;border-radius:50%;background:#C5C8D2}
+.gbtn{margin-top:12px;width:100%;height:46px;border-radius:15px;background:var(--soft);font-weight:700;font-size:14.5px;display:flex;align-items:center;justify-content:center;gap:8px}
+.gbtn svg{width:17px;height:17px;color:var(--pink)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.tile{background:var(--soft);border-radius:16px;padding:11px 12px;min-height:66px}
+.tile .k{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:12px;font-weight:600}
+.tile .k svg{width:15px;height:15px}
+.tile .v{font-size:15px;font-weight:700;margin-top:6px;line-height:1.25}
+.tile .v.m{color:var(--sub);font-weight:600}
+.bar{height:5px;border-radius:3px;background:#E5DEE3;margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px}
+.me{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.me .av2{width:34px;height:34px;font-size:14px}
+.me .t{font-size:13.5px;font-weight:650}
+.me .s{font-size:12px;color:var(--sub);margin-top:1px}
+.tag{font-size:10px;font-weight:800;background:var(--warn);color:#3a2600;border-radius:6px;padding:2px 6px;margin-left:6px}
 
-  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .stat{background:var(--card2);border-radius:13px;padding:10px 12px}
-  .stat .k{color:var(--sub);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
-  .stat .v{font-size:15px;margin-top:3px;font-weight:600;display:flex;align-items:center;gap:6px}
-  .bbar{height:6px;border-radius:4px;background:#394150;margin-top:8px;overflow:hidden}
-  .bbar i{display:block;height:100%;border-radius:4px}
-  .muted{color:var(--sub);font-weight:500}
+/* full screens */
+.screen{position:fixed;inset:0;background:var(--bg);z-index:900;display:flex;flex-direction:column;
+  padding:calc(var(--st) + 24px) 24px calc(var(--sb) + 24px)}
+.hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.blob{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFD3E2,#FFB3CC);
+  display:grid;place-items:center;margin-bottom:28px;box-shadow:0 20px 40px rgba(255,79,139,.25)}
+.blob svg{width:64px;height:64px;color:#fff}
+.screen .h{font-size:26px}
+.screen .p{font-size:15px;max-width:290px;margin-top:8px}
 
-  /* overlay panels */
-  .sheet{position:absolute;inset:0;background:var(--bg);transform:translateY(100%);
-    transition:transform .28s ease;display:flex;flex-direction:column;z-index:900}
-  .sheet.show{transform:none}
-  .sheet header .gear{font-size:16px}
-  .sbody{flex:1;overflow-y:auto;padding:4px 16px 28px}
-  .sec{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--sub);
-    margin:20px 2px 9px}
-  .block{background:var(--card);border:1px solid var(--line);border-radius:16px;
-    padding:6px 14px}
-  .item{display:flex;align-items:center;justify-content:space-between;
-    padding:12px 0;border-bottom:1px solid var(--line);gap:12px}
-  .item:last-child{border-bottom:none}
-  .item .lab{font-size:14px}
-  .item .lab small{display:block;color:var(--sub);font-size:11px;margin-top:2px}
-  input[type=text],input[type=number]{background:var(--card2);border:1px solid var(--line);
-    color:var(--txt);border-radius:10px;padding:9px 11px;font-size:14px;width:100%}
-  .fieldrow{display:flex;gap:8px;align-items:center}
-  .mini{font-size:12px;color:var(--sub);margin:2px 2px 6px}
+/* settings */
+.panel{position:fixed;inset:0;background:var(--bg);z-index:800;transform:translateY(100%);transition:transform .3s ease;
+  display:flex;flex-direction:column}
+.panel.show{transform:none}
+.phead{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--st) + 14px) 16px 8px}
+.phead .h{font-size:24px}
+.pbody{flex:1;overflow-y:auto;padding:4px 16px calc(var(--sb) + 30px)}
+.lbl{font-size:12.5px;font-weight:700;color:var(--sub);margin:22px 4px 8px;text-transform:uppercase;letter-spacing:.5px}
+.box{background:var(--card);border-radius:20px;padding:4px 16px;box-shadow:0 2px 10px rgba(40,20,40,.04)}
+.it{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;border-bottom:1px solid var(--line);padding:8px 0}
+.it:last-child{border-bottom:none}
+.it .l{font-size:15px}
+.it .r{color:var(--sub);font-size:14px;text-align:right}
+.it input.in{border:none;background:none;text-align:right;outline:none;font-size:15px;min-width:0;flex:1;color:var(--txt)}
+.it input.num{width:90px;height:38px;border-radius:12px;background:var(--soft);border:none;text-align:center;outline:none}
+.danger{color:var(--bad);font-weight:650}
+.tg{width:50px;height:30px;border-radius:16px;background:#DCD7DB;position:relative;flex:none;transition:background .2s}
+.tg i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;
+  box-shadow:0 2px 4px rgba(0,0,0,.18);transition:left .2s}
+.tg.on{background:var(--pink)}.tg.on i{left:23px}
+.seg{display:flex;background:var(--soft);border-radius:13px;padding:3px;gap:3px;flex:1;max-width:230px}
+.seg button{flex:1;height:34px;border-radius:10px;font-size:13px;font-weight:650;color:var(--sub)}
+.seg button.on{background:#fff;color:var(--txt);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.sbtn{height:38px;padding:0 14px;border-radius:12px;background:var(--soft);font-weight:650;font-size:14px}
+.sbtn.pk{background:var(--pink);color:#fff}
+.ver{text-align:center;color:var(--sub);font-size:12px;margin-top:28px}
 
-  /* toggle */
-  .tg{width:46px;height:28px;border-radius:16px;background:#3A414D;position:relative;
-    flex:none;transition:background .18s;cursor:pointer}
-  .tg i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
-    background:#fff;transition:left .18s}
-  .tg.on{background:var(--pink)}
-  .tg.on.blue{background:var(--blue)}
-  .tg.on i{left:21px}
-
-  .seg{display:flex;background:var(--card2);border-radius:11px;padding:3px;gap:3px}
-  .seg button{flex:1;border:none;background:transparent;color:var(--sub);
-    padding:8px;border-radius:9px;font-size:13px;font-weight:600}
-  .seg button.sel{background:var(--pink);color:#fff}
-  .seg.blue button.sel{background:var(--blue)}
-
-  .btn{width:100%;border:none;border-radius:13px;padding:13px;font-size:15px;
-    font-weight:650;color:#fff;background:var(--pink);margin-top:8px}
-  .btn.ghost{background:var(--card2);color:var(--txt)}
-  .lockwrap{max-width:320px;margin:50px auto 0;text-align:center}
-  .lockwrap .big{font-size:40px;margin-bottom:6px}
-  .lockwrap p{color:var(--sub);font-size:13px;line-height:1.5}
-  .pwd{letter-spacing:6px;text-align:center;font-size:20px;margin-top:16px}
-  .hint{font-size:12px;color:var(--bad);min-height:16px;margin-top:8px}
-  .hidden{display:none !important}
-  .warnbox{background:rgba(255,194,75,.1);border:1px solid rgba(255,194,75,.35);
-    color:#FFD98A;font-size:12px;line-height:1.5;border-radius:12px;padding:11px 13px;margin-top:10px}
-  .hdr-r{display:flex;gap:8px;align-items:center}
-  .inst{border:none;background:var(--pink);color:#fff;font-weight:650;font-size:13px;
-    padding:9px 13px;border-radius:12px}
-  .faketag{font-size:10px;background:var(--warn);color:#2a2000;border-radius:6px;
-    padding:1px 5px;margin-left:6px;font-weight:700;vertical-align:middle}
+.toast{position:fixed;left:50%;top:calc(var(--st) + 66px);transform:translate(-50%,-20px);opacity:0;
+  background:#1E2230;color:#fff;padding:11px 16px;border-radius:14px;font-size:14px;z-index:1000;
+  transition:all .25s;pointer-events:none;max-width:88vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 <body>
 <div id="app">
-  <header>
-    <h1>Te<span>ther</span></h1>
-    <div class="hdr-r">
-      <button class="inst hidden" id="instBtn" onclick="doInstall()">Install</button>
-      <button class="gear" onclick="openSheet('settings')">&#9881;</button>
-    </div>
-  </header>
-  <div id="map"></div>
-  <div id="cards"></div>
-</div>
-
-<!-- SETTINGS -->
-<div class="sheet" id="settings">
-  <header>
-    <h1>Settings</h1>
-    <button class="gear" onclick="closeSheet('settings')">&#10005;</button>
-  </header>
-  <div class="sbody">
-    <div class="sec">General</div>
-    <div class="block">
-      <div class="item">
-        <div class="lab">Your name<small>Shown to your partner</small></div>
-        <input type="text" id="meName" style="width:150px" value="You" oninput="members.you.name=this.value;render()">
-      </div>
-      <div class="item">
-        <div class="lab">Refresh<small>How often your card updates</small></div>
-        <div class="seg" style="width:170px" id="segRate"></div>
-      </div>
-    </div>
-
-    <div class="sec">Admin access</div>
-    <div class="block" style="padding:16px 14px">
-      <div id="lockView" class="lockwrap">
-        <div class="big">&#128274;</div>
-        <p>Enter the admin code to open testing controls. Your partner can't reach this.</p>
-        <input type="number" inputmode="numeric" class="pwd" id="code" placeholder="------">
-        <div class="hint" id="codeHint"></div>
-        <button class="btn" onclick="tryUnlock()">Unlock</button>
-      </div>
-      <div id="adminLink" class="hidden" style="text-align:center;padding:6px 0">
-        <p style="color:var(--good);font-size:14px;margin:4px 0 12px">Admin unlocked</p>
-        <button class="btn" onclick="openSheet('admin')">Open testing controls</button>
-        <button class="btn ghost" onclick="lockAdmin()">Lock again</button>
-      </div>
-    </div>
-    <p class="mini" style="text-align:center;margin-top:26px">Tether v0.2 web app</p>
+  <div class="top">
+    <button class="fab" id="bSet" aria-label="Settings"></button>
+    <div class="pill" id="pill"><span class="dot"></span><span id="pillTxt">Tether</span></div>
+    <button class="inst hidden" id="bInst">Install</button>
+    <div class="fab" style="visibility:hidden"></div>
   </div>
+  <div class="mapwrap">
+    <iframe id="gmap" class="hidden" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Map"></iframe>
+    <div class="mapempty" id="mapEmpty">Waiting for location</div>
+    <div class="mapseg hidden" id="mapSeg"><button data-v="p">Partner</button><button data-v="me">Me</button></div>
+  </div>
+  <div class="sheet" id="sheet"></div>
 </div>
 
-<!-- ADMIN -->
-<div class="sheet" id="admin">
-  <header>
-    <h1>Testing controls</h1>
-    <button class="gear" onclick="closeSheet('admin')">&#10005;</button>
-  </header>
-  <div class="sbody">
-    <div class="warnbox">Overrides here change only what shows on this device. Use them to preview situations: low battery, wifi off, a different location, a partner who went quiet.</div>
-    <div id="adminYou"></div>
-    <div id="adminPartner"></div>
-    <button class="btn ghost" onclick="closeSheet('admin')" style="margin-top:22px">Done</button>
+<div class="screen hidden" id="locScreen">
+  <div class="hero">
+    <div class="blob" id="locIcon"></div>
+    <div class="h">See where you are</div>
+    <div class="p" id="locP">Turn on location to see yourself on the map and share it with your partner.</div>
   </div>
+  <button class="btn" id="bLoc">Turn on location</button>
 </div>
+
+<div class="panel" id="panel">
+  <div class="phead"><div class="h">Settings</div><button class="fab" id="bClose" aria-label="Close"></button></div>
+  <div class="pbody" id="pbody"></div>
+</div>
+
+<div class="toast" id="toast"></div>
 
 <script>
-/* ---------- state ---------- */
-var ADMIN_CODE="177013";
-var adminOn=false;
-var rateMs=5000;
+/* ================= config ================= */
+var DB = "";                         // Firebase Realtime Database URL, set after setup
+var ADMIN_CODE = "177013";
+var APP_URL = location.origin + location.pathname;
 
-var members={
-  you:{ key:"you", name:"You", color:"#5AA0FF",
-    useReal:true,
-    vis:{loc:true,bat:true,wifi:true,use:true},
-    ov:{battery:80,charging:false,net:"wifi",ssid:"Edited_WiFi",screen:"in_use",lat:28.6139,lng:77.2090}
-  },
-  partner:{ key:"partner", name:"Partner", color:"#FF5C8A",
-    useReal:false,                 // partner is always simulated in this build
-    vis:{loc:true,bat:true,wifi:true,use:true},
-    ov:{battery:64,charging:false,net:"wifi",ssid:"Home_5G",screen:"in_use",lat:28.6450,lng:77.2200},
-    fixAt:Date.now()
-  }
+/* ================= icons ================= */
+var I = {
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+  close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  pin:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>',
+  bat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 11v2"/></svg>',
+  wifi:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg>',
+  phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  bolt:'<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>'
 };
-var real={locState:"waiting",hasLocation:false,battery:null,charging:false,net:"offline",ssid:null,screen:"in_use",lat:null,lng:null,acc:0,fixAt:0};
+$("bSet").innerHTML=I.gear; $("bClose").innerHTML=I.close; $("locIcon").innerHTML=I.pin;
+function $(id){return document.getElementById(id);}
 
-/* ---------- map ---------- */
-var map=null,marks={},circles={},mapFitted=0;
-function initMap(){
-  if(map||typeof L==="undefined")return;
-  try{
-    map=L.map('map',{zoomControl:false,attributionControl:true}).setView([28.63,77.21],12);map.attributionControl.setPrefix(false);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      {maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
-  }catch(e){map=null;}
-}
-initMap();
-if(!map){document.getElementById('map').innerHTML='<div style="height:100%;display:grid;place-items:center;color:#9AA2AF;font-size:13px;text-align:center;padding:20px">Map could not load. Check internet, then reopen.</div>';}
+/* ================= saved state ================= */
+function rid(n,abc){abc=abc||"abcdefghijkmnpqrstuvwxyz23456789";var a=new Uint32Array(n),s="";crypto.getRandomValues(a);for(var i=0;i<n;i++)s+=abc[a[i]%abc.length];return s;}
+var S=(function(){try{return JSON.parse(localStorage.getItem("tether3")||"null");}catch(e){return null;}})()||{
+  id:rid(12), name:"", code:"", stay:null,
+  adm:{real:true, vis:{loc:true,bat:true,net:true,use:true}, pvis:{loc:true,bat:true,net:true,use:true},
+       ov:{bat:80,chg:false,net:"wifi",ssid:"Home WiFi",use:"in_use",lat:null,lng:null}}
+};
+function save(){try{localStorage.setItem("tether3",JSON.stringify(S));}catch(e){}}
 
-function markerIcon(m){
-  return L.divIcon({className:'',iconSize:[0,0],html:
-    '<div style="position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;'+
-    'background:'+m.color+';border:3px solid #fff;box-shadow:0 0 0 7px '+m.color+'33"></div>'+
-    '<div style="position:absolute;left:15px;top:-11px;white-space:nowrap;background:rgba(10,12,16,.85);'+
-    'color:#fff;font-size:11px;padding:3px 7px;border-radius:8px">'+esc(m.name)+'</div>'});
+/* ================= live device data ================= */
+var R={lat:null,lng:null,acc:0,fixAt:0,spd:0,bat:null,chg:false,net:"other",active:true,lastActive:Date.now()};
+var P=null;            // partner record from backend
+var adminOn=false, ui="", mapView="p";
+
+/* ================= helpers ================= */
+function esc(s){return(s==null?"":""+s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function ini(n){return esc((n||"?").trim().charAt(0).toUpperCase()||"?");}
+function dist(a,b,c,d){var R6=6371e3,t=Math.PI/180,x=(c-a)*t,y=(d-b)*t,h=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*t)*Math.cos(c*t)*Math.sin(y/2)*Math.sin(y/2);return 2*R6*Math.asin(Math.sqrt(h));}
+function fmtDist(m){if(m<1000)return Math.round(m)+" m";if(m<100000)return(m/1000).toFixed(1)+" km";return Math.round(m/1000).toLocaleString()+" km";}
+function ago(t){if(!t)return"a while ago";var s=Math.max(0,Math.round((Date.now()-t)/1000));if(s<45)return"just now";var m=Math.round(s/60);if(m<60)return m+" min ago";var h=Math.floor(m/60);if(h<24)return h+" h "+(m%60)+" min ago";return Math.floor(h/24)+" d ago";}
+function dur(t){var m=Math.max(1,Math.round((Date.now()-t)/60000));if(m<60)return m+" min";var h=Math.floor(m/60);return h+" h "+(m%60)+" min";}
+function batCol(b){return b<=15?"var(--bad)":b<=35?"var(--warn)":"var(--good)";}
+function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(function(){e.classList.remove("show");},2200);}
+function fmtCode(c){return c?c.slice(0,4)+" "+c.slice(4):"";}
+function cleanCode(c){return(c||"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
+
+/* ================= what I publish (real or admin edited) ================= */
+function mine(){
+  var a=S.adm,o;
+  if(a.real){o={lat:R.lat,lng:R.lng,acc:R.acc,fixAt:R.fixAt,spd:R.spd,bat:R.bat,chg:R.chg,net:R.net,ssid:null,
+      active:R.active,lastActive:R.lastActive,stay:S.stay?S.stay.t:null};}
+  else{var ov=a.ov;o={lat:ov.lat!=null?ov.lat:R.lat,lng:ov.lng!=null?ov.lng:R.lng,acc:20,fixAt:Date.now(),spd:0,
+      bat:ov.bat,chg:ov.chg,net:ov.net,ssid:ov.net==="wifi"?(ov.ssid||null):null,
+      active:ov.use==="in_use",lastActive:ov.use==="in_use"?Date.now():(ov.away||Date.now()),stay:ov.stay||Date.now()};}
+  o.name=S.name; o.t=Date.now(); o.vis=a.vis;
+  if(!a.vis.loc){o.lat=null;o.lng=null;}
+  if(!a.vis.bat){o.bat=null;}
+  if(!a.vis.net){o.net=null;o.ssid=null;}
+  if(!a.vis.use){o.active=null;o.lastActive=null;}
+  return o;
 }
+
+/* ================= backend (Firebase REST) ================= */
+function api(path,method,body){
+  if(!DB)return Promise.reject(new Error("nodb"));
+  return fetch(DB+"/pairs/"+path+".json",{method:method||"GET",keepalive:method==="PUT",
+    headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined})
+    .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();});
+}
+var lastPub=0,pubTimer=null;
+function publish(now){
+  if(!S.code||!S.name||!DB)return;
+  var wait=now?0:Math.max(0,4000-(Date.now()-lastPub));
+  clearTimeout(pubTimer);
+  pubTimer=setTimeout(function(){lastPub=Date.now();api(S.code+"/m/"+S.id,"PUT",mine()).catch(function(){});},wait);
+}
+function pull(){
+  if(!S.code||!DB)return;
+  api(S.code+"/m").then(function(m){
+    m=m||{};
+    if(!m[S.id]&&S.name){publish(true);}
+    var other=null;Object.keys(m).forEach(function(k){if(k!==S.id)other=m[k];});
+    var was=!!P; P=other;
+    if(!was&&P){toast("Paired with "+(P.name||"your partner"));mapView="p";}
+    render();
+  }).catch(function(){});
+}
+
+/* ================= pairing ================= */
+function createCode(){
+  if(!DB){toast("Backend not connected yet");return;}
+  var code=rid(8,"ABCDEFGHJKMNPQRSTUVWXYZ23456789");
+  api(code).then(function(ex){
+    if(ex){createCode();return;}
+    S.code=code;save();P=null;publish(true);ui="";render();
+  }).catch(function(){toast("No internet");});
+}
+function joinCode(){
+  var c=cleanCode($("codeIn").value);
+  if(c.length!==8){toast("Code has 8 letters");return;}
+  if(!DB){toast("Backend not connected yet");return;}
+  var b=$("bJoin");b.disabled=true;b.textContent="Joining";
+  api(c+"/m").then(function(m){
+    b.disabled=false;b.textContent="Join";
+    if(!m){toast("No partner found with that code");return;}
+    var ids=Object.keys(m).filter(function(k){return k!==S.id;});
+    if(ids.length>=2){toast("That code is already in use");return;}
+    S.code=c;save();ui="";publish(true);setTimeout(pull,800);render();
+  }).catch(function(){b.disabled=false;b.textContent="Join";toast("No internet");});
+}
+function shareCode(){
+  var url=APP_URL+"?join="+S.code,txt="Join me on Tether. My code is "+fmtCode(S.code)+"\n"+url;
+  if(navigator.share){navigator.share({title:"Tether",text:txt}).catch(function(){});}
+  else copy(txt);
+}
+function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("Copied");}).catch(function(){toast(t);});}
+var unpairArm=0;
+function unpair(){
+  if(Date.now()-unpairArm>3000){unpairArm=Date.now();toast("Tap again to unpair");return;}
+  var c=S.code;api(c+"/m/"+S.id,"DELETE").catch(function(){});
+  S.code="";P=null;save();ui="";renderSettings();render();toast("Unpaired");
+}
+
+/* ================= sensors (only while app is open) ================= */
+var watchId=null;
+function startGeo(){
+  if(watchId!=null||!navigator.geolocation)return;
+  watchId=navigator.geolocation.watchPosition(function(p){
+    var c=p.coords,t=p.timestamp||Date.now();
+    var spd=c.speed;
+    if((spd==null||isNaN(spd))&&R.lat!=null&&t>R.fixAt+4000){spd=dist(R.lat,R.lng,c.latitude,c.longitude)/((t-R.fixAt)/1000);}
+    R.lat=c.latitude;R.lng=c.longitude;R.acc=c.accuracy||0;R.fixAt=t;R.spd=spd||0;
+    if(!S.stay||dist(S.stay.lat,S.stay.lng,R.lat,R.lng)>120){S.stay={lat:R.lat,lng:R.lng,t:t};save();}
+    $("locScreen").classList.add("hidden");
+    publish();render();
+  },function(e){
+    if(e.code===1){watchId=null;showLoc(true);}
+  },{enableHighAccuracy:true,maximumAge:15000,timeout:30000});
+}
+function stopGeo(){if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;}}
+function readNet(){var c=navigator.connection;R.net=!navigator.onLine?"offline":c&&c.type==="wifi"?"wifi":c&&c.type==="cellular"?"mobile":"other";}
+function initSensors(){
+  readNet();var c=navigator.connection;
+  if(c&&c.addEventListener)c.addEventListener("change",function(){readNet();publish();render();});
+  addEventListener("online",function(){readNet();publish(true);render();});
+  addEventListener("offline",function(){readNet();render();});
+  if(navigator.getBattery)navigator.getBattery().then(function(b){
+    function u(){R.bat=Math.round(b.level*100);R.chg=b.charging;publish();render();}
+    u();b.addEventListener("levelchange",u);b.addEventListener("chargingchange",u);
+  }).catch(function(){});
+}
+function showLoc(denied){
+  $("locScreen").classList.remove("hidden");
+  $("locP").textContent=denied?"Location is blocked. Allow it for this site in Chrome settings, then tap the button again."
+                              :"Turn on location to see yourself on the map and share it with your partner.";
+}
+
+/* ================= map (Google Maps embed, no key) ================= */
+var mapAt=null;
 function drawMap(){
-  if(!map)return;
-  var pts=[];
-  for(var k in members){
-    var m=members[k], d=displayed(k);
-    if(d.vis.loc && d.lat!=null){
-      var ll=[d.lat,d.lng];pts.push(ll);
-      if(marks[k]){marks[k].setLatLng(ll).setIcon(markerIcon(m));circles[k].setLatLng(ll).setRadius(d.acc||25);}
-      else{
-        circles[k]=L.circle(ll,{radius:d.acc||25,color:m.color,weight:1,fillOpacity:.12}).addTo(map);
-        marks[k]=L.marker(ll,{icon:markerIcon(m)}).addTo(map);
-      }
-    }else if(marks[k]){map.removeLayer(marks[k]);map.removeLayer(circles[k]);delete marks[k];delete circles[k];}
-  }
-  if(pts.length>mapFitted){
-    if(pts.length==1)map.setView(pts[0],15,{animate:false});else map.fitBounds(L.latLngBounds(pts).pad(.4),{animate:false});
-    mapFitted=pts.length;
-  }else if(pts.length<mapFitted){mapFitted=pts.length;}
+  var me=mine(),pOk=!!(P&&S.adm.pvis.loc&&P.lat!=null),mOk=me.lat!=null,t=null,lbl="";
+  if(mapView==="p"&&pOk)t=[P.lat,P.lng];else if(mOk)t=[me.lat,me.lng];else if(pOk)t=[P.lat,P.lng];
+  var seg=$("mapSeg");seg.classList.toggle("hidden",!(pOk&&mOk));
+  [].forEach.call(seg.children,function(b){b.classList.toggle("on",b.getAttribute("data-v")===(t&&pOk&&t[0]===P.lat&&t[1]===P.lng?"p":"me"));});
+  var f=$("gmap"),e=$("mapEmpty");
+  if(!t){f.classList.add("hidden");e.classList.remove("hidden");e.textContent=S.adm.real||!mOk?"Waiting for location":"";return;}
+  // reload the map only when the point moved more than 40 m, saves data and battery
+  if(mapAt&&dist(mapAt[0],mapAt[1],t[0],t[1])<40)return;
+  mapAt=t;f.src="https://maps.google.com/maps?q="+t[0].toFixed(6)+","+t[1].toFixed(6)+"&z=16&output=embed";
+  f.classList.remove("hidden");e.classList.add("hidden");
+}
+$("mapSeg").onclick=function(e){var b=e.target.closest("button");if(!b)return;mapView=b.getAttribute("data-v");mapAt=null;drawMap();};
+function openGoogle(){
+  if(!P||P.lat==null)return;var me=mine();
+  var u="https://www.google.com/maps/dir/?api=1&destination="+P.lat+","+P.lng+(me.lat!=null?"&origin="+me.lat+","+me.lng:"");
+  window.open(u,"_blank");
 }
 
-/* ---------- derive what the viewer sees for a member ---------- */
-function displayed(k){
-  var m=members[k];
-  var base;
-  if(k==="you" && m.useReal){
-    base={battery:real.battery,charging:real.charging,net:real.net,ssid:real.ssid,
-      screen:real.screen,lat:real.lat,lng:real.lng,acc:real.acc,fixAt:real.fixAt};
-  }else{
-    base={battery:m.ov.battery,charging:m.ov.charging,net:m.ov.net,ssid:m.ov.ssid,
-      screen:m.ov.screen,lat:m.ov.lat,lng:m.ov.lng,acc:30,fixAt:m.fixAt||Date.now()};
-  }
-  base.name=m.name;base.color=m.color;base.vis=m.vis;
-  base.edited=!(k==="you"&&m.useReal);
-  return base;
+/* ================= bottom sheet ================= */
+function tile(icon,k,v,muted,extra){
+  return '<div class="tile"><div class="k">'+icon+k+'</div><div class="v'+(muted?" m":"")+'">'+v+'</div>'+(extra||"")+'</div>';
 }
-
-/* ---------- render cards ---------- */
-function batColor(p){return p==null?"var(--sub)":p<=15?"var(--bad)":p<=35?"var(--warn)":"var(--good)";}
-function ago(t){
-  if(!t)return "no data yet";
-  var s=Math.max(0,Math.round((Date.now()-t)/1000));
-  if(s<60)return s+"s ago";if(s<3600)return Math.round(s/60)+"m ago";return Math.round(s/3600)+"h ago";
+function partnerCard(){
+  var p=P,pv=S.adm.pvis,fresh=Date.now()-(p.t||0)<90000;
+  var status=fresh?'<span class="live"></span>Live':'<span class="idle"></span>Updated '+ago(p.t);
+  var me=mine(),distTxt=(me.lat!=null&&p.lat!=null&&pv.loc)?fmtDist(dist(me.lat,me.lng,p.lat,p.lng))+" away":"";
+  var locOk=pv.loc&&p.lat!=null;
+  // battery
+  var bt=!pv.bat||p.bat==null?tile(I.bat,"Battery",p.vis&&p.vis.bat===false||!pv.bat?"Hidden":"Not shared",true)
+     :tile(I.bat,"Battery",(p.chg?'<span style="color:var(--good)">'+I.bolt+'</span> ':'')+p.bat+"%",false,'<div class="bar"><i style="width:'+p.bat+'%;background:'+batCol(p.bat)+'"></i></div>');
+  // network
+  var nv=p.net==="wifi"?("WiFi"+(p.ssid?" &middot; "+esc(p.ssid):"")):p.net==="mobile"?"Mobile data":p.net==="offline"?"Offline":p.net?"Connected":null;
+  var nt=!pv.net||!nv?tile(I.wifi,"Network",!pv.net||(p.vis&&p.vis.net===false)?"Hidden":"Not shared",true):tile(I.wifi,"Network",nv);
+  // phone use
+  var ut;
+  if(!pv.use||p.active==null)ut=tile(I.phone,"Phone",!pv.use||(p.vis&&p.vis.use===false)?"Hidden":"Not shared",true);
+  else if(p.active&&fresh)ut=tile(I.phone,"Phone","Using now");
+  else ut=tile(I.phone,"Phone","Last used<br>"+ago(p.active&&!fresh?p.t:p.lastActive));
+  // stay / speed
+  var st;
+  if(!pv.loc||p.lat==null)st=tile(I.clock,"Status","Not available",true);
+  else if(p.spd>1.5)st=tile(I.clock,"Moving",Math.round(p.spd*3.6)+" km/h");
+  else st=tile(I.clock,"At this place",p.stay?dur(p.stay):"Just arrived");
+  return '<div class="who"><div class="av2 av-p">'+ini(p.name)+'</div><div style="flex:1;min-width:0">'+
+    '<div class="nm">'+esc(p.name||"Partner")+'</div><div class="sub">'+status+(distTxt?" &middot; "+distTxt:"")+'</div></div></div>'+
+    '<div class="grid">'+bt+nt+ut+st+'</div>'+
+    (locOk?'<button class="gbtn" id="bGo">'+I.pin+'Open in Google Maps</button>':'<div class="p" style="margin-top:10px">'+(p.vis&&p.vis.loc===false||!pv.loc?"Location hidden":"Location not shared yet")+'</div>')+meRow();
 }
-function esc(s){return (s==null?"":""+s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-
-function useLabel(s){return s=="in_use"?"Using now":s=="locked"?"Screen on, locked":"Screen off";}
-function netLabel(d){
-  if(d.net=="wifi")return "WiFi"+(d.ssid?" · "+esc(d.ssid):"");
-  if(d.net=="mobile")return "Mobile data";
-  if(d.net=="offline")return "Offline";return "Connected";
-}
-
-function card(k){
-  var d=displayed(k);
-  var locTxt=d.vis.loc?(d.lat!=null?"Live on map":(k==="you"&&!d.edited&&real.locState==="denied"?"Allow location":"Locating…")):"Location hidden";
-  var batHtml,wifiHtml,useHtml;
-
-  if(!d.vis.bat){batHtml='<div class="v muted">Hidden</div>';}
-  else if(d.battery==null){batHtml='<div class="v muted">No data</div>';}
-  else{batHtml='<div class="v">'+(d.charging?'&#9889; ':'')+d.battery+'%</div>'+
-    '<div class="bbar"><i style="width:'+d.battery+'%;background:'+batColor(d.battery)+'"></i></div>';}
-
-  wifiHtml=d.vis.wifi?'<div class="v" style="font-size:13px">'+netLabel(d)+'</div>'
-                     :'<div class="v muted">Hidden</div>';
-  useHtml=d.vis.use?'<div class="v" style="font-size:13px">'+useLabel(d.screen)+'</div>'
-                   :'<div class="v muted">Hidden</div>';
-
-  var pin=d.vis.loc?(d.lat!=null?'&#128205; '+locTxt:locTxt):'&#128274; hidden';
-  return '<div class="card">'+
-    '<div class="crow">'+
-      '<div class="av" style="background:'+d.color+'"></div>'+
-      '<div><div class="nm">'+esc(d.name)+(adminOn&&d.edited?'<span class="faketag">EDITED</span>':'')+'</div>'+
-      '<div class="ago">Updated '+ago(d.fixAt)+'</div></div>'+
-      '<div class="pin">'+pin+'</div>'+
-    '</div>'+
-    '<div class="stats">'+
-      '<div class="stat"><div class="k">Battery</div>'+batHtml+'</div>'+
-      '<div class="stat"><div class="k">Network</div>'+wifiHtml+'</div>'+
-      '<div class="stat"><div class="k">Phone</div>'+useHtml+'</div>'+
-      '<div class="stat"><div class="k">Location</div><div class="v" style="font-size:13px">'+locTxt+'</div></div>'+
-    '</div></div>';
+function meRow(){
+  var m=mine(),bits=[];
+  if(m.bat!=null)bits.push(m.bat+"%"+(m.chg?" charging":""));
+  if(m.net)bits.push(m.net==="wifi"?"WiFi":m.net==="mobile"?"Mobile data":m.net==="offline"?"Offline":"Online");
+  bits.push(m.lat!=null?"Sharing location":"No location yet");
+  return '<div class="me"><div class="av2 av-m">'+ini(S.name)+'</div><div style="min-width:0">'+
+    '<div class="t">You'+(adminOn&&!S.adm.real?'<span class="tag">EDITED</span>':'')+'</div><div class="s">'+esc(bits.join(" · "))+'</div></div></div>';
 }
 function render(){
-  document.getElementById('cards').innerHTML=card('you')+card('partner');
+  var h="";
+  if(!S.name){
+    h='<div class="grab"></div><div class="h">Your name</div><div class="p">This is what your partner will see.</div>'+
+      '<input class="field" id="nameIn" maxlength="20" placeholder="Name" autocomplete="off">'+
+      '<button class="btn" id="bName">Continue</button>';
+  }else if(ui==="enter"){
+    h='<div class="grab"></div><div class="h">Enter code</div><div class="p">Type the code your partner shared.</div>'+
+      '<input class="field code-in" id="codeIn" maxlength="9" placeholder="XXXX XXXX" autocomplete="off" autocapitalize="characters" value="'+esc(fmtCode(PENDING||""))+'">'+
+      '<button class="btn" id="bJoin">Join</button><button class="link" id="bBack">Back</button>';
+  }else if(!S.code){
+    h='<div class="grab"></div><div class="h">Pair with your partner</div><div class="p">One of you creates a code, the other enters it.</div>'+
+      '<div class="row2"><button class="btn" id="bCreate">Create code</button><button class="btn sec" id="bEnter">Enter code</button></div>'+meRow();
+  }else if(!P){
+    h='<div class="grab"></div><div class="h">Your code</div><div class="p">Send this to your partner. You will be paired as soon as they enter it.</div>'+
+      '<div class="bigcode">'+fmtCode(S.code)+'</div>'+
+      '<div class="row2"><button class="btn" id="bShare">Share</button><button class="btn sec" id="bCopy">Copy</button></div>'+
+      '<div class="wait"><span class="spin"></span>Waiting for your partner</div>';
+  }else{
+    h='<div class="grab"></div>'+partnerCard();
+  }
+  var sh=$("sheet"),focused=document.activeElement&&sh.contains(document.activeElement)&&document.activeElement.tagName==="INPUT";
+  var key=(S.name?1:0)+ui+(S.code?1:0)+(P?1:0);
+  if(!(focused&&sh._key===key)){sh.innerHTML=h;sh._key=key;bindSheet();}
+  // top pill
+  var me=mine();
+  $("pillTxt").textContent=P&&me.lat!=null&&P.lat!=null&&S.adm.pvis.loc?fmtDist(dist(me.lat,me.lng,P.lat,P.lng))+" apart":"Tether";
   drawMap();
-  save();
+}
+function bindSheet(){
+  var on=function(id,f){var e=$(id);if(e)e.onclick=f;};
+  on("bName",function(){var v=$("nameIn").value.trim();if(!v){toast("Enter your name");return;}S.name=v;save();ui=PENDING?"enter":"";publish(true);render();});
+  on("bCreate",createCode);
+  on("bEnter",function(){ui="enter";render();setTimeout(function(){$("codeIn")&&$("codeIn").focus();},50);});
+  on("bJoin",joinCode);
+  on("bBack",function(){ui="";PENDING="";render();});
+  on("bShare",shareCode);
+  on("bCopy",function(){copy(fmtCode(S.code));});
+  on("bGo",openGoogle);
+  var ci=$("codeIn");if(ci)ci.oninput=function(){var c=cleanCode(ci.value).slice(0,8);ci.value=c.length>4?c.slice(0,4)+" "+c.slice(4):c;};
+  var ni=$("nameIn");if(ni)ni.onkeydown=function(e){if(e.key==="Enter")$("bName").click();};
 }
 
-/* ---------- real sensors (browser APIs, only while the app is open) ---------- */
-function readNet(){
-  var c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-  if(!navigator.onLine){real.net="offline";}
-  else if(c&&c.type==="wifi"){real.net="wifi";}
-  else if(c&&c.type==="cellular"){real.net="mobile";}
-  else{real.net="other";}
-  real.ssid=null;               // browsers never expose the WiFi name
-}
-function initSensors(){
-  readNet();
-  var c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-  if(c&&c.addEventListener)c.addEventListener('change',function(){readNet();render();});
-  addEventListener('online',function(){readNet();render();});
-  addEventListener('offline',function(){readNet();render();});
-  if(navigator.getBattery){
-    navigator.getBattery().then(function(b){
-      function upd(){real.battery=Math.round(b.level*100);real.charging=b.charging;render();}
-      upd();b.addEventListener('levelchange',upd);b.addEventListener('chargingchange',upd);
-    }).catch(function(){});
+/* ================= settings ================= */
+function tg(on,act){return '<button class="tg'+(on?" on":"")+'" data-act="'+act+'"><i></i></button>';}
+function seg(opts,cur,act){return '<div class="seg">'+opts.map(function(o){return '<button class="'+(o[0]===cur?"on":"")+'" data-act="'+act+'" data-v="'+o[0]+'">'+o[1]+'</button>';}).join("")+'</div>';}
+function renderSettings(){
+  var a=S.adm,ov=a.ov,h="";
+  h+='<div class="lbl">Profile</div><div class="box"><div class="it"><div class="l">Name</div><input class="in" id="sName" maxlength="20" value="'+esc(S.name)+'" placeholder="Name"></div></div>';
+  h+='<div class="lbl">Partner</div><div class="box">';
+  if(S.code){
+    h+='<div class="it"><div class="l">'+(P?"Paired with":"Status")+'</div><div class="r">'+(P?esc(P.name||"Partner"):"Waiting")+'</div></div>'+
+       '<div class="it"><div class="l">Code</div><div class="r">'+fmtCode(S.code)+'</div></div>'+
+       '<div class="it"><button class="danger" data-act="unpair">Unpair</button></div>';
+  }else h+='<div class="it"><div class="l">Status</div><div class="r">Not paired</div></div>';
+  h+='</div>';
+  h+='<div class="lbl">Admin access</div><div class="box">';
+  if(!adminOn){
+    h+='<div class="it"><input class="in" id="admIn" type="password" inputmode="numeric" placeholder="Enter code" style="text-align:left"><button class="sbtn pk" data-act="unlock">Unlock</button></div></div>';
+  }else{
+    h+='<div class="it"><div class="l">Your data</div>'+seg([["real","Real"],["edit","Edited"]],a.real?"real":"edit","src")+'</div>';
+    if(!a.real){
+      h+='<div class="it"><div class="l">Battery %</div><input class="num" id="ovBat" type="number" min="0" max="100" value="'+ov.bat+'"></div>'+
+         '<div class="it"><div class="l">Charging</div>'+tg(ov.chg,"chg")+'</div>'+
+         '<div class="it"><div class="l">Network</div>'+seg([["wifi","WiFi"],["mobile","Data"],["offline","Off"]],ov.net,"net")+'</div>'+
+         (ov.net==="wifi"?'<div class="it"><div class="l">WiFi name</div><input class="in" id="ovSsid" maxlength="32" value="'+esc(ov.ssid)+'"></div>':"")+
+         '<div class="it"><div class="l">Phone</div>'+seg([["in_use","Using"],["away","Not using"]],ov.use,"use")+'</div>'+
+         '<div class="it"><div class="l">Location</div><input class="in" id="ovLoc" placeholder="lat, lng" value="'+(ov.lat!=null?ov.lat+", "+ov.lng:"")+'"><button class="sbtn" data-act="realloc">Real</button></div>';
+    }
+    h+='<div class="it"><div class="l">Share location</div>'+tg(a.vis.loc,"vis:loc")+'</div>'+
+       '<div class="it"><div class="l">Share battery</div>'+tg(a.vis.bat,"vis:bat")+'</div>'+
+       '<div class="it"><div class="l">Share network</div>'+tg(a.vis.net,"vis:net")+'</div>'+
+       '<div class="it"><div class="l">Share phone use</div>'+tg(a.vis.use,"vis:use")+'</div>'+
+       '<div class="it"><div class="l">Show partner location</div>'+tg(a.pvis.loc,"pvis:loc")+'</div>'+
+       '<div class="it"><div class="l">Show partner battery</div>'+tg(a.pvis.bat,"pvis:bat")+'</div>'+
+       '<div class="it"><div class="l">Show partner network</div>'+tg(a.pvis.net,"pvis:net")+'</div>'+
+       '<div class="it"><div class="l">Show partner phone use</div>'+tg(a.pvis.use,"pvis:use")+'</div>'+
+       '<div class="it"><button class="danger" data-act="lock">Lock</button></div></div>';
   }
+  h+='<div class="ver">Tether 0.3</div>';
+  $("pbody").innerHTML=h;
 }
-var geoId=null;
-function startGeo(){
-  if(geoId!=null||!navigator.geolocation)return;
-  geoId=navigator.geolocation.watchPosition(function(p){
-    real.lat=p.coords.latitude;real.lng=p.coords.longitude;real.acc=p.coords.accuracy||0;
-    real.fixAt=p.timestamp||Date.now();real.hasLocation=true;real.locState="ok";render();
-  },function(err){
-    real.locState=(err&&err.code===1)?"denied":"error";render();
-  },{enableHighAccuracy:true,maximumAge:10000,timeout:30000});
-}
-function stopGeo(){if(geoId!=null){navigator.geolocation.clearWatch(geoId);geoId=null;}}
-function poll(){
-  real.screen=document.visibilityState==="visible"?"in_use":"off";
-  readNet();render();
-}
-var pollTimer=null;
-function startPoll(){stopPoll();startGeo();poll();pollTimer=setInterval(poll,rateMs);}
-function stopPoll(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}stopGeo();}
-document.addEventListener('visibilitychange',function(){document.hidden?stopPoll():startPoll();});
+$("pbody").addEventListener("click",function(e){
+  var b=e.target.closest("[data-act]");if(!b)return;
+  var act=b.getAttribute("data-act"),v=b.getAttribute("data-v"),a=S.adm;
+  if(act==="unpair")return unpair();
+  if(act==="unlock"){if($("admIn").value===ADMIN_CODE){adminOn=true;toast("Admin unlocked");}else{toast("Wrong code");$("admIn").value="";return;}}
+  else if(act==="lock")adminOn=false;
+  else if(act==="src"){a.real=v==="real";mapAt=null;if(!a.real&&a.ov.lat==null&&R.lat!=null){a.ov.lat=R.lat;a.ov.lng=R.lng;}a.ov.stay=Date.now();}
+  else if(act==="chg")a.ov.chg=!a.ov.chg;
+  else if(act==="net")a.ov.net=v;
+  else if(act==="use"){a.ov.use=v;a.ov.away=Date.now();}
+  else if(act==="realloc"){a.ov.lat=null;a.ov.lng=null;mapAt=null;toast("Using real location");}
+  else if(act.indexOf("vis:")===0)a.vis[act.slice(4)]=!a.vis[act.slice(4)];
+  else if(act.indexOf("pvis:")===0)a.pvis[act.slice(5)]=!a.pvis[act.slice(5)];
+  save();publish(true);renderSettings();render();
+});
+$("pbody").addEventListener("input",function(e){
+  var t=e.target,a=S.adm;
+  if(t.id==="sName"){S.name=t.value.trim()||S.name;}
+  else if(t.id==="ovBat"){a.ov.bat=Math.max(0,Math.min(100,parseInt(t.value||"0",10)||0));}
+  else if(t.id==="ovSsid"){a.ov.ssid=t.value;}
+  else if(t.id==="ovLoc"){var m=t.value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);if(!m)return;a.ov.lat=+m[1];a.ov.lng=+m[2];mapAt=null;}
+  else return;
+  save();publish();render();
+});
+$("pbody").addEventListener("keydown",function(e){if(e.target.id==="admIn"&&e.key==="Enter"){var u=document.querySelector('[data-act="unlock"]');u&&u.click();}});
+function openPanel(){renderSettings();$("panel").classList.add("show");}
+function closePanel(){$("panel").classList.remove("show");}
+$("bSet").onclick=openPanel;$("bClose").onclick=closePanel;
 
-/* ---------- saved settings (this phone only) ---------- */
-function save(){
-  try{localStorage.setItem('tether_state',JSON.stringify({rateMs:rateMs,members:{
-    you:{name:members.you.name,useReal:members.you.useReal,vis:members.you.vis,ov:members.you.ov},
-    partner:{name:members.partner.name,vis:members.partner.vis,ov:members.partner.ov}}}));}catch(e){}
-}
-function load(){
-  try{
-    var st=JSON.parse(localStorage.getItem('tether_state')||'null'); if(!st)return;
-    if(st.rateMs)rateMs=st.rateMs;
-    ['you','partner'].forEach(function(k){var m=st.members&&st.members[k];if(!m)return;
-      if(m.name)members[k].name=m.name;
-      if(k==='you'&&typeof m.useReal==='boolean')members.you.useReal=m.useReal;
-      if(m.vis)Object.assign(members[k].vis,m.vis);
-      if(m.ov)Object.assign(members[k].ov,m.ov);});
-    document.getElementById('meName').value=members.you.name;
-  }catch(e){}
-}
+/* ================= location permission flow ================= */
+$("bLoc").onclick=function(){
+  navigator.geolocation.getCurrentPosition(function(){startGeo();$("locScreen").classList.add("hidden");},
+    function(e){showLoc(e.code===1);},{enableHighAccuracy:true,timeout:20000});
+};
 
-/* ---------- install as app ---------- */
+/* ================= lifecycle ================= */
+var pullT=null,beatT=null;
+function wake(){
+  R.active=true;R.lastActive=Date.now();startGeo();readNet();publish(true);pull();
+  clearInterval(pullT);clearInterval(beatT);
+  pullT=setInterval(pull,5000);beatT=setInterval(function(){publish(true);render();},20000);
+}
+function sleep(){
+  R.active=false;R.lastActive=Date.now();stopGeo();clearInterval(pullT);clearInterval(beatT);
+  if(S.code&&S.name&&DB){try{fetch(DB+"/pairs/"+S.code+"/m/"+S.id+".json",{method:"PUT",keepalive:true,
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(mine())});}catch(e){}}
+}
+document.addEventListener("visibilitychange",function(){document.hidden?sleep():wake();});
+
+/* install */
 var DIP=null;
-var STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-addEventListener('beforeinstallprompt',function(e){e.preventDefault();DIP=e;if(!STANDALONE)document.getElementById('instBtn').classList.remove('hidden');});
-addEventListener('appinstalled',function(){DIP=null;document.getElementById('instBtn').classList.add('hidden');});
-function doInstall(){if(!DIP)return;DIP.prompt();DIP.userChoice.finally(function(){DIP=null;document.getElementById('instBtn').classList.add('hidden');});}
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
+addEventListener("beforeinstallprompt",function(e){e.preventDefault();DIP=e;if(!matchMedia("(display-mode: standalone)").matches)$("bInst").classList.remove("hidden");});
+$("bInst").onclick=function(){if(!DIP)return;DIP.prompt();DIP.userChoice.finally(function(){DIP=null;$("bInst").classList.add("hidden");});};
+addEventListener("appinstalled",function(){$("bInst").classList.add("hidden");});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});
 
-/* ---------- sheets ---------- */
-function openSheet(id){document.getElementById(id).classList.add('show');}
-function closeSheet(id){document.getElementById(id).classList.remove('show');}
-
-/* ---------- admin unlock ---------- */
-function tryUnlock(){
-  var v=document.getElementById('code').value.trim();
-  if(v===ADMIN_CODE){adminOn=true;showAdminState();render();document.getElementById('code').value="";document.getElementById('codeHint').textContent="";}
-  else{document.getElementById('codeHint').textContent="Wrong code";}
-}
-function lockAdmin(){adminOn=false;showAdminState();render();}
-function showAdminState(){
-  document.getElementById('lockView').classList.toggle('hidden',adminOn);
-  document.getElementById('adminLink').classList.toggle('hidden',!adminOn);
-}
-
-/* ---------- admin panel builders ---------- */
-function tg(on,cls,onclick){
-  return '<div class="tg'+(on?' on':'')+(cls?' '+cls:'')+'" onclick="'+onclick+'"><i></i></div>';
-}
-function visItem(k,f,label){
-  var on=members[k].vis[f];
-  return '<div class="item"><div class="lab">'+label+'</div>'+
-    tg(on,k=="you"?"blue":"", "flipVis(\'"+k+"\',\'"+f+"\')")+'</div>';
-}
-function buildAdmin(k){
-  var m=members[k], blue=(k=="you");
-  var h='<div class="sec">'+esc(m.name)+'</div>';
-
-  // source toggle (you only)
-  if(k=="you"){
-    h+='<div class="mini">What your partner sees for you</div>';
-    h+='<div class="seg'+(blue?' blue':'')+'" style="margin-bottom:12px">'+
-      '<button class="'+(m.useReal?'sel':'')+'" onclick="setSource(\'you\',true)">Real</button>'+
-      '<button class="'+(!m.useReal?'sel':'')+'" onclick="setSource(\'you\',false)">Edited</button></div>';
-  }
-
-  // visibility
-  h+='<div class="block">'+
-    visItem(k,'loc','Share location')+
-    visItem(k,'bat','Share battery')+
-    visItem(k,'wifi','Share network')+
-    visItem(k,'use','Share phone use')+'</div>';
-
-  // editable values
-  var editable=(k=="partner")||(!m.useReal);
-  h+='<div class="mini" style="margin-top:14px">'+(editable?'Values shown to partner':'Switch to "Edited" to change these')+'</div>';
-  h+='<div class="block'+(editable?'':' ')+'" style="'+(editable?'':'opacity:.45;pointer-events:none')+'">';
-
-  h+='<div class="item"><div class="lab">Battery %</div>'+
-     '<input type="number" min="0" max="100" style="width:90px" value="'+m.ov.battery+'" oninput="setOv(\''+k+'\',\'battery\',Math.max(0,Math.min(100,+this.value||0)))"></div>';
-  h+='<div class="item"><div class="lab">Charging</div>'+tg(m.ov.charging,blue?'blue':'',"flipOv('"+k+"','charging')")+'</div>';
-
-  h+='<div class="item" style="display:block"><div class="lab" style="margin-bottom:8px">Network</div>'+
-     '<div class="seg'+(blue?' blue':'')+'">'+
-       ['wifi','mobile','offline'].map(function(n){return '<button class="'+(m.ov.net==n?'sel':'')+'" onclick="setOv(\''+k+'\',\'net\',\''+n+'\');rebuildAdmin()">'+(n=="wifi"?"WiFi":n=="mobile"?"Data":"Off")+'</button>';}).join('')+
-     '</div>'+
-     (m.ov.net=="wifi"?'<input type="text" style="margin-top:9px" value="'+esc(m.ov.ssid)+'" placeholder="WiFi name" oninput="setOv(\''+k+'\',\'ssid\',this.value)">':'')+
-     '</div>';
-
-  h+='<div class="item" style="display:block"><div class="lab" style="margin-bottom:8px">Phone</div>'+
-     '<div class="seg'+(blue?' blue':'')+'">'+
-       [['in_use','Using'],['locked','Locked'],['off','Off']].map(function(p){return '<button class="'+(m.ov.screen==p[0]?'sel':'')+'" onclick="setOv(\''+k+'\',\'screen\',\''+p[0]+'\')">'+p[1]+'</button>';}).join('')+
-     '</div></div>';
-
-  h+='<div class="item" style="display:block"><div class="lab" style="margin-bottom:8px">Location (lat, lng)</div>'+
-     '<div class="fieldrow"><input type="number" step="any" value="'+m.ov.lat+'" oninput="setOv(\''+k+'\',\'lat\',+this.value)">'+
-     '<input type="number" step="any" value="'+m.ov.lng+'" oninput="setOv(\''+k+'\',\'lng\',+this.value)"></div>';
-  if(k=="you") h+='<button class="btn ghost" style="margin-top:8px" onclick="copyReal()">Use my real location</button>';
-  h+='</div>';
-
-  h+='</div>';
-  return h;
-}
-function rebuildAdmin(){
-  document.getElementById('adminYou').innerHTML=buildAdmin('you');
-  document.getElementById('adminPartner').innerHTML=buildAdmin('partner');
-}
-
-/* ---------- admin actions ---------- */
-function flipVis(k,f){members[k].vis[f]=!members[k].vis[f];rebuildAdmin();render();}
-function setSource(k,realOn){members[k].useReal=realOn;rebuildAdmin();render();}
-function setOv(k,f,v){members[k].ov[f]=v; if(k=="partner"||!members[k].useReal)members[k].fixAt=Date.now(); render();}
-function flipOv(k,f){members[k].ov[f]=!members[k].ov[f];rebuildAdmin();render();}
-function copyReal(){
-  if(real.lat!=null){members.you.ov.lat=real.lat;members.you.ov.lng=real.lng;rebuildAdmin();render();}
-  else{alert("No real location fix yet");}
-}
-
-/* ---------- refresh-rate segmented control ---------- */
-function buildRate(){
-  var opts=[[2000,"2s"],[5000,"5s"],[15000,"15s"]];
-  document.getElementById('segRate').innerHTML=opts.map(function(o){
-    return '<button class="'+(rateMs==o[0]?'sel':'')+'" onclick="setRate('+o[0]+')">'+o[1]+'</button>';}).join('');
-}
-function setRate(ms){rateMs=ms;buildRate();startPoll();}
-
-/* ---------- boot ---------- */
-load();initSensors();buildRate();rebuildAdmin();showAdminState();startPoll();
-setTimeout(function(){if(map){map.invalidateSize();drawMap();}},300);
+/* boot */
+var PENDING=cleanCode(new URLSearchParams(location.search).get("join")||"");
+if(PENDING&&!S.code&&S.name)ui="enter";
+initSensors();render();
+if(navigator.permissions&&navigator.permissions.query){
+  navigator.permissions.query({name:"geolocation"}).then(function(st){if(st.state==="granted")wake();else{showLoc(st.state==="denied");}})
+  .catch(function(){showLoc(false);});
+}else showLoc(false);
 </script>
 </body>
 </html>

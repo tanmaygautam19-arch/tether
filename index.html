@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
 :root{
   --bg:#FFF5F8; --card:#FFFFFF; --soft:#F6F1F4; --line:#EFE6EB;
@@ -164,7 +165,6 @@ input{font:inherit;color:var(--txt)}
 
 <script>
 /* ================= config ================= */
-var DB = "";                         // Firebase Realtime Database URL, set after setup
 var ADMIN_CODE = "177013";
 var APP_URL = location.origin + location.pathname;
 
@@ -184,13 +184,14 @@ $("bSet").innerHTML=I.gear; $("bClose").innerHTML=I.close; $("locIcon").innerHTM
 function $(id){return document.getElementById(id);}
 
 /* ================= saved state ================= */
+var SKEY="tether3"+(new URLSearchParams(location.search).get("ns")||"");
 function rid(n,abc){abc=abc||"abcdefghijkmnpqrstuvwxyz23456789";var a=new Uint32Array(n),s="";crypto.getRandomValues(a);for(var i=0;i<n;i++)s+=abc[a[i]%abc.length];return s;}
-var S=(function(){try{return JSON.parse(localStorage.getItem("tether3")||"null");}catch(e){return null;}})()||{
+var S=(function(){try{return JSON.parse(localStorage.getItem(SKEY)||"null");}catch(e){return null;}})()||{
   id:rid(12), name:"", code:"", stay:null,
   adm:{real:true, vis:{loc:true,bat:true,net:true,use:true}, pvis:{loc:true,bat:true,net:true,use:true},
        ov:{bat:80,chg:false,net:"wifi",ssid:"Home WiFi",use:"in_use",lat:null,lng:null}}
 };
-function save(){try{localStorage.setItem("tether3",JSON.stringify(S));}catch(e){}}
+function save(){try{localStorage.setItem(SKEY,JSON.stringify(S));}catch(e){}}
 
 /* ================= live device data ================= */
 var R={lat:null,lng:null,acc:0,fixAt:0,spd:0,bat:null,chg:false,net:"other",active:true,lastActive:Date.now()};
@@ -225,52 +226,87 @@ function mine(){
   return o;
 }
 
-/* ================= backend (Firebase REST) ================= */
-function api(path,method,body){
-  if(!DB)return Promise.reject(new Error("nodb"));
-  return fetch(DB+"/pairs/"+path+".json",{method:method||"GET",keepalive:method==="PUT",
-    headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined})
-    .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();});
+/* ================= backend: public MQTT, end to end encrypted with the pair code ================= */
+var BROKERS=["wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081"];
+var cl=[],K=null,TOPIC="",curCode="",M={},te=new TextEncoder(),td=new TextDecoder();
+function b64(u){var s="";for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s);}
+function unb64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+function deriveKey(code){
+  return crypto.subtle.importKey("raw",te.encode(code),"PBKDF2",false,["deriveKey"]).then(function(base){
+    return crypto.subtle.deriveKey({name:"PBKDF2",salt:te.encode("tether-v1-salt"),iterations:60000,hash:"SHA-256"},
+      base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);});
+}
+function topicOf(code){
+  return crypto.subtle.digest("SHA-256",te.encode("tether-v1-topic:"+code)).then(function(h){
+    return "tthr1/"+Array.prototype.map.call(new Uint8Array(h).slice(0,12),function(b){return("0"+b.toString(16)).slice(-2);}).join("");});
+}
+function encObj(o){
+  var iv=crypto.getRandomValues(new Uint8Array(12));
+  return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},K,te.encode(JSON.stringify(o))).then(function(ct){
+    var u=new Uint8Array(12+ct.byteLength);u.set(iv);u.set(new Uint8Array(ct),12);return b64(u);});
+}
+function decStr(str,key){var u=unb64(str);return crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(0,12)},key,u.slice(12)).then(function(pt){return JSON.parse(td.decode(pt));});}
+function disconnect(){cl.forEach(function(c){try{c.end(true);}catch(e){}});cl=[];}
+function connect(code){
+  if(!window.mqtt)return Promise.reject(new Error("nolib"));
+  if(curCode===code&&cl.length)return Promise.resolve();
+  disconnect();M={};curCode=code;
+  return Promise.all([deriveKey(code),topicOf(code)]).then(function(r){
+    K=r[0];TOPIC=r[1];var key=K,top=TOPIC;
+    BROKERS.forEach(function(url){
+      var c=mqtt.connect(url,{connectTimeout:8000,reconnectPeriod:5000,clean:true,clientId:"t_"+rid(10)});
+      c.on("connect",function(){c.subscribe(top+"/+");publish(true);});
+      c.on("message",function(tp,msg){
+        if(top!==TOPIC)return;
+        var id=tp.slice(top.length+1),str=msg.toString();
+        if(id===S.id)return;
+        if(!str){if(M[id]){delete M[id];onMembers();}return;}
+        decStr(str,key).then(function(o){if(!M[id]||(o.t||0)>=(M[id].t||0)){M[id]=o;onMembers();}}).catch(function(){});
+      });
+      c.on("error",function(){});
+      cl.push(c);
+    });
+  });
+}
+function onMembers(){
+  if(!S.code)return;
+  var best=null;Object.keys(M).forEach(function(k){if(!best||(M[k].t||0)>(best.t||0))best=M[k];});
+  var was=!!P;P=best;
+  if(!was&&P){toast("Paired with "+(P.name||"your partner"));mapView="p";}
+  render();
 }
 var lastPub=0,pubTimer=null;
-function publish(now){
-  if(!S.code||!S.name||!DB)return;
-  var wait=now?0:Math.max(0,4000-(Date.now()-lastPub));
-  clearTimeout(pubTimer);
-  pubTimer=setTimeout(function(){lastPub=Date.now();api(S.code+"/m/"+S.id,"PUT",mine()).catch(function(){});},wait);
+function sendNow(){
+  if(!S.code||!S.name||!K)return Promise.resolve();
+  lastPub=Date.now();
+  return encObj(mine()).then(function(pl){cl.forEach(function(c){if(c.connected)c.publish(TOPIC+"/"+S.id,pl,{retain:true,qos:0});});});
 }
-function pull(){
-  if(!S.code||!DB)return;
-  api(S.code+"/m").then(function(m){
-    m=m||{};
-    if(!m[S.id]&&S.name){publish(true);}
-    var other=null;Object.keys(m).forEach(function(k){if(k!==S.id)other=m[k];});
-    var was=!!P; P=other;
-    if(!was&&P){toast("Paired with "+(P.name||"your partner"));mapView="p";}
-    render();
-  }).catch(function(){});
+function publish(now){
+  if(!S.code||!S.name||!K||!cl.length)return;
+  clearTimeout(pubTimer);
+  pubTimer=setTimeout(sendNow,now?0:Math.max(0,4000-(Date.now()-lastPub)));
 }
 
 /* ================= pairing ================= */
 function createCode(){
-  if(!DB){toast("Backend not connected yet");return;}
+  if(!window.mqtt){toast("No internet");return;}
   var code=rid(8,"ABCDEFGHJKMNPQRSTUVWXYZ23456789");
-  api(code).then(function(ex){
-    if(ex){createCode();return;}
-    S.code=code;save();P=null;publish(true);ui="";render();
-  }).catch(function(){toast("No internet");});
+  S.code=code;save();P=null;ui="";render();
+  connect(code).then(function(){publish(true);}).catch(function(){toast("No internet");});
 }
 function joinCode(){
   var c=cleanCode($("codeIn").value);
   if(c.length!==8){toast("Code has 8 letters");return;}
-  if(!DB){toast("Backend not connected yet");return;}
+  if(!window.mqtt){toast("No internet");return;}
   var b=$("bJoin");b.disabled=true;b.textContent="Joining";
-  api(c+"/m").then(function(m){
-    b.disabled=false;b.textContent="Join";
-    if(!m){toast("No partner found with that code");return;}
-    var ids=Object.keys(m).filter(function(k){return k!==S.id;});
-    if(ids.length>=2){toast("That code is already in use");return;}
-    S.code=c;save();ui="";publish(true);setTimeout(pull,800);render();
+  connect(c).then(function(){
+    setTimeout(function(){
+      b.disabled=false;b.textContent="Join";
+      var n=Object.keys(M).length;
+      if(n===0){disconnect();curCode="";toast("No partner found with that code");return;}
+      if(n>=2){disconnect();curCode="";toast("That code is already in use");return;}
+      S.code=c;save();ui="";PENDING="";publish(true);onMembers();
+    },4500);
   }).catch(function(){b.disabled=false;b.textContent="Join";toast("No internet");});
 }
 function shareCode(){
@@ -282,8 +318,9 @@ function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.r
 var unpairArm=0;
 function unpair(){
   if(Date.now()-unpairArm>3000){unpairArm=Date.now();toast("Tap again to unpair");return;}
-  var c=S.code;api(c+"/m/"+S.id,"DELETE").catch(function(){});
-  S.code="";P=null;save();ui="";renderSettings();render();toast("Unpaired");
+  var top=TOPIC;cl.forEach(function(c){if(c.connected)c.publish(top+"/"+S.id,"",{retain:true,qos:0});});
+  setTimeout(disconnect,800);
+  S.code="";P=null;M={};curCode="";save();ui="";renderSettings();render();toast("Unpaired");
 }
 
 /* ================= sensors (only while app is open) ================= */
@@ -492,21 +529,21 @@ $("bSet").onclick=openPanel;$("bClose").onclick=closePanel;
 
 /* ================= location permission flow ================= */
 $("bLoc").onclick=function(){
-  navigator.geolocation.getCurrentPosition(function(){startGeo();$("locScreen").classList.add("hidden");},
+  navigator.geolocation.getCurrentPosition(function(){$("locScreen").classList.add("hidden");wake();},
     function(e){showLoc(e.code===1);},{enableHighAccuracy:true,timeout:20000});
 };
 
 /* ================= lifecycle ================= */
-var pullT=null,beatT=null;
+var beatT=null;
 function wake(){
-  R.active=true;R.lastActive=Date.now();startGeo();readNet();publish(true);pull();
-  clearInterval(pullT);clearInterval(beatT);
-  pullT=setInterval(pull,5000);beatT=setInterval(function(){publish(true);render();},20000);
+  R.active=true;R.lastActive=Date.now();startGeo();readNet();
+  if(S.code)connect(S.code).then(function(){publish(true);}).catch(function(){});
+  clearInterval(beatT);beatT=setInterval(function(){publish(true);render();},20000);
+  render();
 }
 function sleep(){
-  R.active=false;R.lastActive=Date.now();stopGeo();clearInterval(pullT);clearInterval(beatT);
-  if(S.code&&S.name&&DB){try{fetch(DB+"/pairs/"+S.code+"/m/"+S.id+".json",{method:"PUT",keepalive:true,
-    headers:{"Content-Type":"application/json"},body:JSON.stringify(mine())});}catch(e){}}
+  R.active=false;R.lastActive=Date.now();stopGeo();clearInterval(beatT);clearTimeout(pubTimer);
+  sendNow().then(function(){setTimeout(disconnect,1500);});
 }
 document.addEventListener("visibilitychange",function(){document.hidden?sleep():wake();});
 
@@ -522,7 +559,7 @@ var PENDING=cleanCode(new URLSearchParams(location.search).get("join")||"");
 if(PENDING&&!S.code&&S.name)ui="enter";
 initSensors();render();
 if(navigator.permissions&&navigator.permissions.query){
-  navigator.permissions.query({name:"geolocation"}).then(function(st){if(st.state==="granted")wake();else{showLoc(st.state==="denied");}})
+  navigator.permissions.query({name:"geolocation"}).then(function(st){if(st.state==="granted")wake();else{showLoc(st.state==="denied");if(S.code)connect(S.code).catch(function(){});}})
   .catch(function(){showLoc(false);});
 }else showLoc(false);
 </script>
